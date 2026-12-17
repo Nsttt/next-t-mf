@@ -1,0 +1,22 @@
+.card {
+  background: #e2eccf;
+  padding: 28px;
+  border-radius: 12px;
+}
+.card h2 {
+  font-size: 2rem;
+  margin: 0;
+}
+.card p {
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+.card button {
+  background: #173f34;
+  color: white;
+  padding: 12px 20px;
+  font: inherit;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}

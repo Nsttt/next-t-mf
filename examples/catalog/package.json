@@ -1,0 +1,17 @@
+{
+  "name": "catalog",
+  "private": true,
+  "scripts": {
+    "build": "next build --turbopack",
+    "dev": "next dev --turbopack",
+    "start": "next start",
+    "demo": "next start -H 127.0.0.1 -p 4201"
+  },
+  "dependencies": {
+    "next-turbopack-federation": "workspace:*",
+    "next": "16.6.0-canary.24",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "packageManager": "pnpm@10.28.0"
+}
