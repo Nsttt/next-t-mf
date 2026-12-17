@@ -49,7 +49,9 @@ for (const project of [host, producer]) {
   await cp(example, project, {
     recursive: true,
     filter: (f) =>
-      !["node_modules", ".next", ".next-mf"].includes(path.basename(f)),
+      !["node_modules", ".next", ".next-mf", ".mf-server"].includes(
+        path.basename(f),
+      ),
   });
   const file = path.join(project, "package.json");
   const pkg = JSON.parse(await readFile(file, "utf8"));
@@ -59,6 +61,24 @@ for (const project of [host, producer]) {
   pnpm(project, "run", "build");
 }
 
+function install() {
+  pnpm(host, "exec", "install-mf-server", path.join(producer, ".next"), host);
+}
+install();
+// Server modules must never be embedded in the public build.
+for (const cwd of [producer, host]) {
+  const root = path.join(cwd, ".next/static");
+  for (const file of await readdir(root, { recursive: true })) {
+    if (!file.endsWith(".js")) continue;
+    const source = await readFile(path.join(root, file), "utf8");
+    assert.doesNotMatch(
+      source,
+      /CATALOG_STOCK|Unavailable quantity|__mf_rsc_catalog/,
+      file,
+    );
+  }
+}
+console.log("PASS private server modules absent from public JS");
 const running = new Set();
 async function launch(cwd, port, dev = false) {
   const proc = spawn(
@@ -165,7 +185,119 @@ try {
       "with cross-origin JS, CSS, two exposes and shared React/ReactDOM",
     );
   }
+  async function checkServer(product, confirmation) {
+    const url = shop + "/products/mug";
+    const api = await fetch(shop + "/api/stock/mug", {
+      headers: { "x-store": "Oslo" },
+    });
+    assert.equal(api.status, 200);
+    assert.deepEqual(await api.json(), {
+      sku: "mug",
+      store: "Oslo",
+      available: 7,
+    });
+    const response = await fetch(url, { headers: { "x-store": "Lisbon" } });
+    assert.equal(response.status, 200);
+    let html = "",
+      early = false;
+    for await (const part of response.body) {
+      html += Buffer.from(part).toString();
+      if (html.includes("Checking inventory") && !html.includes("Lisbon"))
+        early = true;
+    }
+    assert(early, "inventory must stream after the fallback");
+    assert(
+      html.includes("<h2>" + product + "</h2>"),
+      "missing remote product HTML",
+    );
+    assert(html.includes("<h2>Lisbon"), "missing server inventory");
+    assert(
+      html.includes(">Pickup hours</button>"),
+      "nested Client Component missing in initial HTML",
+    );
+    assert(
+      html.includes(
+        'rel="stylesheet" href="' + catalog + "/_next/static/chunks/",
+      ),
+      "missing remote CSS on first paint",
+    );
+    assert(!html.includes("data-dgst="), "React abandoned SSR");
+    const flight = await fetch(url, {
+      headers: { RSC: "1", "x-store": "Tokyo" },
+    });
+    assert(flight.headers.get("content-type").includes("text/x-component"));
+    const wire = await flight.text();
+    assert(
+      wire.includes("Tokyo") && !wire.includes("Lisbon"),
+      "RSC request data leaked",
+    );
+    console.log("PASS HTML, Suspense streaming and Flight");
+    const ssrPage = await browser.newPage();
+    ssrPage.setDefaultTimeout(7500);
+    ssrPage.on("pageerror", (err) => {
+      errors.push(err.message);
+      console.error(err);
+    });
+    ssrPage.on("console", (m) => {
+      if (m.type() === "error") {
+        errors.push(m.text());
+        console.error(m.text().slice(0, 500));
+      }
+    });
+    await ssrPage.goto(url);
+    await ssrPage.getByRole("heading", { name: product }).waitFor();
+    await ssrPage.getByRole("button", { name: "Add to bag (0)" }).click();
+    await ssrPage.getByText("In bag: 1").waitFor();
+    await ssrPage.getByText("Pickup hours").click();
+    await ssrPage.getByText("Madrid · 9 to 5").waitFor();
+    await ssrPage.getByRole("button", { name: "Reserve" }).click();
+    await ssrPage.getByText(confirmation).waitFor();
+    await ssrPage.getByText("5 available").waitFor();
+    const stock = await ssrPage.request.get(shop + "/api/stock/mug");
+    assert.deepEqual(await stock.json(), {
+      sku: "mug",
+      store: "Madrid",
+      available: 5,
+    });
+    await ssrPage.getByLabel("Quantity").fill("20");
+    await ssrPage.getByRole("button", { name: "Reserve" }).click();
+    await ssrPage.getByText("Unavailable quantity").waitFor();
+    assert.deepEqual(
+      await (await ssrPage.request.get(shop + "/api/stock/mug")).json(),
+      { sku: "mug", store: "Madrid", available: 5 },
+    );
+    await ssrPage.close();
+    await page.evaluate(() => (window.stillHere = true));
+    await page.getByText("Check pickup").click();
+    await page.getByRole("heading", { name: "Madrid stock for mug" }).waitFor();
+    assert.equal(await page.evaluate(() => window.stillHere), true);
+    assert.deepEqual(errors, []);
+    console.log("PASS SSR hydration, Server Action and soft navigation");
+  }
   await check("Trail mug");
+  await checkServer("Trail mug", "Reserved 2 mugs");
+  await Promise.all(
+    Array.from({ length: 6 }, async (_, i) => {
+      const headers = { "x-store": "outlet-" + i, cookie: "reserved=" + i };
+      const res = await fetch(shop + "/products/mug-" + i, { headers });
+      const html = (await res.text()).replaceAll("<!-- -->", "");
+      assert(
+        html.includes("<h2>outlet-" + i + " stock for mug-" + i + "</h2>"),
+      );
+      assert(html.includes("<p>" + (7 - i) + " available</p>"));
+    }),
+  );
+  console.log("PASS concurrent requests keep independent headers and cookies");
+  const noJs = await browser.newPage({ javaScriptEnabled: false });
+  await noJs.goto(shop + "/products/mug");
+  const productButton = noJs.getByRole("button", { name: "Add to bag (0)" });
+  await productButton.waitFor({ timeout: 5000 });
+  assert.equal(
+    await productButton.evaluate((el) => getComputedStyle(el).backgroundColor),
+    "rgb(23, 63, 52)",
+  );
+  await noJs.close();
+  console.log("PASS styled SSR before browser JavaScript");
   await page.goto(catalog);
   await page.getByRole("button", { name: "Add to bag (0)" }).click();
   await page.getByRole("button", { name: "Add to bag (1)" }).waitFor();
@@ -177,10 +309,56 @@ try {
     product,
     (await readFile(product, "utf8")).replace("Trail mug", "Camp kettle"),
   );
+  const action = path.join(producer, "app/reserve.js");
+  await writeFile(
+    action,
+    (await readFile(action, "utf8")).replace("Reserved ", "Confirmed "),
+  );
   pnpm(producer, "run", "build");
+  const pointer = path.join(host, ".mf-server/catalog/current");
+  const active = await readFile(pointer, "utf8");
+  const runtime = path.join(
+    producer,
+    ".next/server/chunks/ssr/[turbopack]_runtime.js",
+  );
+  const original = await readFile(runtime);
+  await writeFile(runtime, "damaged");
+  function rejectUpdate(reason) {
+    assert.throws(
+      () =>
+        execFileSync(
+          "pnpm",
+          ["exec", "install-mf-server", path.join(producer, ".next"), host],
+          { cwd: host, env, stdio: "pipe" },
+        ),
+      reason,
+    );
+  }
+  rejectUpdate(/Corrupt producer chunk/);
+  assert.equal(await readFile(pointer, "utf8"), active);
+  await writeFile(runtime, original);
+  install();
+  const updated = await readFile(pointer, "utf8");
+  assert.notEqual(updated, active);
+  const renderer = path.join(
+    path.dirname(pointer),
+    updated,
+    "server/renderer.js",
+  );
+  const binding = await readFile(renderer);
+  // Re-activating a previously installed artifact must verify its layout too.
+  await writeFile(pointer, active);
+  await writeFile(renderer, "damaged");
+  rejectUpdate(/Damaged installed container/);
+  assert.equal(await readFile(pointer, "utf8"), active);
+  await writeFile(renderer, binding);
+  install();
+  assert.equal(await readFile(pointer, "utf8"), updated);
+  console.log("PASS corrupt update rejected, previous server version retained");
   remote = await launch(producer, catalogPort);
   assert.notEqual(await (await fetch(entry)).text(), before);
   await check("Camp kettle");
+  await checkServer("Camp kettle", "Confirmed 2 mugs");
   console.log(
     "PASS independent rebuild, unchanged running host, same browser context",
   );
@@ -188,6 +366,7 @@ try {
   await stop(storefront);
   storefront = await launch(host, shopPort, true);
   await check("Camp kettle");
+  await checkServer("Camp kettle", "Confirmed 2 mugs");
   console.log("PASS Turbopack development host");
 } finally {
   await browser?.close();

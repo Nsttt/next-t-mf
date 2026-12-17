@@ -7,8 +7,12 @@ module.exports = withFederation(
     remotes: {
       catalog: {
         entry: origin + "/_next/static/remoteEntry.js",
+        serverModules: { "./Stock": ["default", "inventory"] },
+        serverActions: { "./reserve": ["reserve"] },
+        ssrComponents: ["./Product", "./Pickup"],
         modules: {
           "./Product": ["default", "stateHook", "portal"],
+          "./Pickup": ["default"],
           "./pricing": ["formatPrice"],
         },
       },

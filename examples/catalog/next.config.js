@@ -3,8 +3,13 @@ module.exports = withFederation(
   {
     name: "catalog",
     dir: __dirname,
+    serverExposes: {
+      "./Stock": "./app/stock.jsx",
+      "./reserve": "./app/reserve.js",
+    },
     exposes: {
       "./Product": "./app/product.jsx",
+      "./Pickup": "./app/pickup.jsx",
       "./pricing": "./app/pricing.js",
     },
   },

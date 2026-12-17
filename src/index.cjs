@@ -63,6 +63,15 @@ function validate(options, config) {
   validateName(name);
   const producer = Object.keys(exposes).length > 0;
   check(producer || Object.keys(remotes).length, "Provide exposes or remotes");
+  if (options.serverExposes) {
+    check(producer, "Server exposes require a browser producer");
+    check(
+      !config.adapterPath && !process.env.NEXT_ADAPTER_PATH,
+      "Server federation requires the Next.js adapter slot",
+    );
+    for (const key of Object.keys(options.serverExposes))
+      check(!Object.hasOwn(exposes, key), "Duplicate server expose " + key);
+  }
   if (producer) {
     const prefix = validateUrl(config.assetPrefix, "Producer assetPrefix");
     check(
@@ -73,7 +82,10 @@ function validate(options, config) {
       !config.turbopack?.chunkLoadingGlobal,
       "Producer reserves turbopack.chunkLoadingGlobal",
     );
-    for (const [key, request] of Object.entries(exposes)) {
+    for (const [key, request] of Object.entries({
+      ...exposes,
+      ...options.serverExposes,
+    })) {
       validateKey(key);
       check(
         typeof request === "string" &&
@@ -92,12 +104,36 @@ function validate(options, config) {
       spec.modules && Object.keys(spec.modules).length,
       `Declare modules for ${remote}`,
     );
-    for (const [key, names] of Object.entries(spec.modules)) {
+    const {
+      modules,
+      serverModules = {},
+      serverActions = {},
+      ssrComponents = [],
+    } = spec;
+    check(
+      Array.isArray(ssrComponents) &&
+        ssrComponents.every(
+          (key) =>
+            Array.isArray(modules[key]) && modules[key].includes("default"),
+        ),
+      "SSR components require a declared default export",
+    );
+    const all = [
+      ...Object.entries(modules),
+      ...Object.entries(serverModules),
+      ...Object.entries(serverActions),
+    ];
+    check(
+      new Set(all.map(([key]) => key)).size === all.length,
+      "Duplicate remote module",
+    );
+    for (const [key, names] of all) {
       validateKey(key);
       check(
         Array.isArray(names) &&
           names.length &&
           new Set(names).size === names.length &&
+          (!Object.hasOwn(serverActions, key) || !names.includes("default")) &&
           names.every(
             (n) => typeof n === "string" && /^[A-Za-z_$][\w$]*$/.test(n),
           ),
@@ -131,10 +167,21 @@ function withFederation(options, nextConfig = {}) {
     }
     const turbopack = { ...nextConfig.turbopack, resolveAlias: aliases };
     const config = { ...nextConfig, turbopack };
-    if (Object.keys(remotes).length) hostSources(write, name, remotes);
+    if (Object.keys(remotes).length) {
+      hostSources(write, name, remotes);
+    }
     if (producer) {
       turbopack.chunkLoadingGlobal = "MF_" + name;
       producerSources(write, name, exposes, phase === PHASE_PRODUCTION_BUILD);
+      if (options.serverExposes) {
+        config.adapterPath = require.resolve("./adapter.cjs");
+        require("./server-build.cjs").serverSources(
+          write,
+          name,
+          exposes,
+          options.serverExposes,
+        );
+      }
       if (phase !== PHASE_PRODUCTION_BUILD) return config;
       // The entry is stable across deployments. Only the hashed chunks are immutable.
       config.headers = async () => [
@@ -149,7 +196,11 @@ function withFederation(options, nextConfig = {}) {
         ...config.compiler,
         async runAfterProductionCompile(metadata) {
           await previous?.(metadata);
-          await emitContainer(metadata.distDir, name);
+          await emitContainer(
+            metadata.distDir,
+            name,
+            options.serverExposes ? exposes : null,
+          );
         },
       };
     }

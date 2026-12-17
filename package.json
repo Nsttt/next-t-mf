@@ -1,6 +1,6 @@
 {
   "name": "next-turbopack-federation",
-  "version": "0.1.0-alpha.0",
+  "version": "0.1.0-alpha.1",
   "description": "Experimental Module Federation for Next.js App Router with Turbopack",
   "packageManager": "pnpm@10.28.0",
   "main": "./src/index.cjs",
@@ -14,8 +14,9 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "test:e2e": "node test/e2e.mjs",
-    "build:examples": "pnpm --filter storefront build && pnpm --filter catalog build",
-    "demo": "pnpm --filter catalog build && pnpm --parallel --filter catalog --filter storefront run demo"
+    "build:examples": "pnpm --filter storefront build && pnpm --filter catalog build && pnpm run install:catalog",
+    "demo": "pnpm --filter catalog build && pnpm run install:catalog && pnpm --parallel --filter catalog --filter storefront run demo",
+    "install:catalog": "node src/install.cjs examples/catalog/.next examples/storefront"
   },
   "dependencies": {
     "@module-federation/runtime": "2.9.7"
@@ -37,6 +38,14 @@
       "types": "./src/index.d.ts",
       "default": "./src/index.cjs"
     },
-    "./client": "./src/client.mjs"
+    "./client": "./src/client.mjs",
+    "./transport": {
+      "browser": "./src/client.mjs",
+      "default": "./src/node.cjs"
+    },
+    "./node": "./src/node.cjs"
+  },
+  "bin": {
+    "install-mf-server": "./src/install.cjs"
   }
 }

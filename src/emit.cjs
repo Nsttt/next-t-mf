@@ -72,8 +72,20 @@ function bootstrap(name, files) {
   };
 }
 
-async function emitContainer(distDir, name) {
+async function emitContainer(distDir, name, serverConfig) {
   const files = await findGraph(distDir, name);
+  if (serverConfig) {
+    const css = new Set();
+    for (const file of files) {
+      const code = await fs.readFile(path.join(distDir, file), "utf8");
+      for (const match of code.matchAll(/"(static\/chunks\/[\w-]+\.css)"/g))
+        css.add(match[1]);
+    }
+    await fs.writeFile(
+      path.join(distDir, "server/mf-config.json"),
+      JSON.stringify({ name, exposes: serverConfig, css: [...css] }),
+    );
+  }
   const source = `(${bootstrap.toString()})(${JSON.stringify(name)},${JSON.stringify(files)});\n`;
   await fs.writeFile(path.join(distDir, "static", "remoteEntry.js"), source);
 }

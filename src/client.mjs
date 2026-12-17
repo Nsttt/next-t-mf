@@ -22,9 +22,14 @@ export function client(name, remotes) {
     shareStrategy: "loaded-first",
     shared: { react: singleton(React), "react-dom": singleton(ReactDOM) },
   });
-  return async function load(id) {
+  const promises = new Map();
+  return function load(id) {
+    if (!promises.has(id)) promises.set(id, fetchModule(id));
+    return promises.get(id);
+  };
+  async function fetchModule(id) {
     const mod = await mf.loadRemote(id);
     if (mod == null) throw new Error("Missing federated module " + id);
     return mod;
-  };
+  }
 }

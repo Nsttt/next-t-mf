@@ -131,3 +131,62 @@ test("producer preserves hooks, skips unrelated workers and emits a revalidatabl
   await writeFile(path.join(chunks, "duplicate.js"), worker("entry"));
   await assert.rejects(findGraph(distDir, "catalog"), /Expected one/);
 });
+
+test("private modules and Server Actions require explicit, disjoint declarations", () => {
+  const producer = {
+    ...options,
+    serverExposes: { "./Stock": "./app/stock.jsx" },
+  };
+  assert.throws(
+    () => withFederation(producer, { ...config, adapterPath: "./existing" }),
+    /adapter slot/,
+  );
+  assert.throws(
+    () =>
+      withFederation(
+        { ...producer, serverExposes: { "./Product": "./secret.js" } },
+        config,
+      ),
+    /Duplicate server/,
+  );
+  assert.throws(
+    () =>
+      withFederation(
+        { ...producer, serverExposes: { "./Stock": "./../secret.js" } },
+        config,
+      ),
+    /project-relative/,
+  );
+  const setup = (overrides) =>
+    withFederation({
+      ...storefront,
+      remotes: { catalog: { ...remote, ...overrides } },
+    });
+  assert.throws(
+    () => setup({ serverModules: { "./Product": ["default"] } }),
+    /Duplicate remote/,
+  );
+  assert.throws(
+    () => setup({ serverActions: { "./submit": ["default"] } }),
+    /unique export/,
+  );
+  assert.throws(
+    () => setup({ serverActions: { "./submit": ["write()"] } }),
+    /unique export/,
+  );
+  assert.throws(
+    () => setup({ ssrComponents: ["./Missing"] }),
+    /SSR components/,
+  );
+  const federation = setup({
+    serverModules: { "./Stock": ["default"] },
+    ssrComponents: ["./Product"],
+    serverActions: { "./submit": ["reserve"] },
+  })(build);
+  for (const request of [
+    "catalog/Stock",
+    "catalog/submit",
+    "catalog/Product/ssr",
+  ])
+    assert.ok(federation.turbopack.resolveAlias[request]);
+});
