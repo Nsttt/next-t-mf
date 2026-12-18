@@ -8,7 +8,9 @@ const { createRequire } = require("node:module");
 // resolve to the host's renderer and request stores. Never serve this directory.
 function install(source, host) {
   const manifest = fs.readFileSync(path.join(source, "server/mf.json"));
-  const { name, hashes, ids, nextVersion } = JSON.parse(manifest);
+  const { name, hashes, ids, nextVersion } = JSON.parse(
+    manifest.toString("utf8"),
+  );
   if (
     typeof name !== "string" ||
     !/^[a-zA-Z_$][\w$]*$/.test(name) ||

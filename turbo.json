@@ -1,0 +1,52 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalPassThroughEnv": ["NEXT_TELEMETRY_DISABLED"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "env": ["CATALOG_ORIGIN"],
+      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"]
+    },
+    "next-turbopack-federation#build": {
+      "inputs": ["src/**", "package.json", "scripts/build.mjs"],
+      "outputs": ["dist/**"]
+    },
+    "dev": {
+      "dependsOn": ["storefront#install:catalog"],
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["CATALOG_ORIGIN", "CATALOG_STOCK"]
+    },
+    "start": {
+      "dependsOn": ["build", "storefront#install:catalog"],
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["CATALOG_ORIGIN", "CATALOG_STOCK"]
+    },
+    "test": {
+      "dependsOn": ["build"],
+      "outputs": []
+    },
+    "test:e2e": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "passThroughEnv": ["CHROME_CHANNEL", "PLAYWRIGHT_BROWSERS_PATH"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+    "lint": {
+      "outputs": []
+    },
+    "pack:plugin": {
+      "dependsOn": ["build"],
+      "cache": false
+    },
+    "storefront#install:catalog": {
+      "dependsOn": ["catalog#build"],
+      "cache": false
+    }
+  }
+}

@@ -14,7 +14,8 @@ import {
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 
-const root = path.resolve(import.meta.dirname, "..");
+const plugin = path.resolve(import.meta.dirname, "..");
+const apps = path.resolve(plugin, "../../apps");
 await using fixtures = await mkdtempDisposable(
   path.join(tmpdir(), "next-mf-check-"),
 );
@@ -41,15 +42,15 @@ const env = {
 };
 const pnpm = (cwd, ...args) =>
   execFileSync("pnpm", args, { cwd, env, stdio: "inherit" });
-pnpm(root, "pack", "--pack-destination", tmp);
+pnpm(plugin, "pack", "--pack-destination", tmp);
 const tarball = (await readdir(tmp)).find((file) => file.endsWith(".tgz"));
 assert(tarball);
 for (const project of [host, producer]) {
-  const example = path.join(root, "examples", path.basename(project));
+  const example = path.join(apps, path.basename(project));
   await cp(example, project, {
     recursive: true,
     filter: (f) =>
-      !["node_modules", ".next", ".next-mf", ".mf-server"].includes(
+      !["node_modules", ".next", ".next-mf", ".mf-server", ".turbo"].includes(
         path.basename(f),
       ),
   });

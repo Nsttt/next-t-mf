@@ -48,7 +48,10 @@ function client(host, remotes, kind = "ssr", clients = {}) {
     try {
       version = fs.readFileSync(path.join(dir, "current"), "utf8");
     } catch (error) {
-      if (error.code !== "ENOENT") throw error;
+      if (
+        !(error instanceof Error && "code" in error && error.code === "ENOENT")
+      )
+        throw error;
       throw Error(
         "Missing private container for " +
           name +

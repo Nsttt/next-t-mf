@@ -7,7 +7,11 @@ function singleton(lib) {
     version: lib.version,
     lib: () => lib,
     loaded: true,
-    shareConfig: { singleton: true, eager: true, requiredVersion: false },
+    shareConfig: {
+      singleton: true,
+      eager: true,
+      requiredVersion: /** @type {const} */ (false),
+    },
   };
 }
 

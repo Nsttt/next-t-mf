@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { mkdtemp, mkdir, writeFile, readFile } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
-import { withFederation } from "../src/index.cjs";
-import { findGraph } from "../src/emit.cjs";
+import { withFederation } from "../dist/index.cjs";
+import { findGraph } from "../dist/emit.cjs";
 
 const build = "phase-production-build";
 const dir = await mkdtemp(path.join(tmpdir(), "next-mf-unit-"));

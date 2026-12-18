@@ -3,9 +3,9 @@
   "private": true,
   "scripts": {
     "build": "next build --turbopack",
-    "dev": "next dev --turbopack",
-    "start": "next start",
-    "demo": "next start -H 127.0.0.1 -p 4201"
+    "dev": "next start -H 127.0.0.1 -p 4201",
+    "start": "next start -H 127.0.0.1 -p 4201",
+    "lint": "oxlint app next.config.js instrumentation-client.js"
   },
   "dependencies": {
     "next-turbopack-federation": "workspace:*",

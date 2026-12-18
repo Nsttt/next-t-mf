@@ -44,7 +44,10 @@ async function findGraph(distDir, name) {
 
 function bootstrap(name, files) {
   const entry = document.currentScript;
-  const base = new URL("/_next/", entry.src);
+  if (!entry || !("src" in entry))
+    throw Error("Load the remote entry as a script");
+  const { src, nonce } = entry;
+  const base = new URL("/_next/", src);
   let ready;
   function load() {
     return (ready ??= Promise.all(
@@ -53,7 +56,7 @@ function bootstrap(name, files) {
           new Promise((resolve, reject) => {
             const script = document.createElement("script");
             script.src = new URL(file, base).href;
-            if (entry.nonce) script.nonce = entry.nonce;
+            if (nonce) script.nonce = nonce;
             script.onload = resolve;
             script.onerror = () =>
               reject(Error("Could not load " + script.src));

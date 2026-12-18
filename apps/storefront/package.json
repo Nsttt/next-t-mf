@@ -3,9 +3,10 @@
   "private": true,
   "scripts": {
     "build": "next build --turbopack",
-    "dev": "next dev --turbopack",
-    "start": "next start",
-    "demo": "next dev --turbopack -H 127.0.0.1 -p 4200"
+    "dev": "next dev --turbopack -H 127.0.0.1 -p 4200",
+    "start": "next start -H 127.0.0.1 -p 4200",
+    "lint": "oxlint app next.config.js",
+    "install:catalog": "install-mf-server ../catalog/.next ."
   },
   "dependencies": {
     "next-turbopack-federation": "workspace:*",

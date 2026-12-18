@@ -1,51 +1,29 @@
 {
-  "name": "next-turbopack-federation",
-  "version": "0.1.0-alpha.1",
-  "description": "Experimental Module Federation for Next.js App Router with Turbopack",
+  "name": "next-t-mf",
+  "private": true,
   "packageManager": "pnpm@10.28.0",
-  "main": "./src/index.cjs",
-  "types": "./src/index.d.ts",
-  "files": [
-    "src"
-  ],
   "engines": {
-    "node": ">=22"
+    "node": ">=24.4.0"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs",
-    "test:e2e": "node test/e2e.mjs",
-    "build:examples": "pnpm --filter storefront build && pnpm --filter catalog build && pnpm run install:catalog",
-    "demo": "pnpm --filter catalog build && pnpm run install:catalog && pnpm --parallel --filter catalog --filter storefront run demo",
-    "install:catalog": "node src/install.cjs examples/catalog/.next examples/storefront"
-  },
-  "dependencies": {
-    "@module-federation/runtime": "2.9.7"
-  },
-  "peerDependencies": {
-    "next": "16.6.0-canary.24",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "build": "turbo run build install:catalog",
+    "build:package": "turbo run build --filter=next-turbopack-federation",
+    "build:examples": "turbo run build install:catalog --filter=./apps/*",
+    "install:catalog": "turbo run install:catalog",
+    "dev": "turbo run dev",
+    "demo": "turbo run dev",
+    "start": "turbo run start",
+    "test": "turbo run test --filter=next-turbopack-federation",
+    "test:e2e": "turbo run test:e2e --filter=next-turbopack-federation",
+    "typecheck": "turbo run typecheck --filter=next-turbopack-federation",
+    "lint": "turbo run lint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "pack:plugin": "turbo run pack:plugin --filter=next-turbopack-federation"
   },
   "devDependencies": {
-    "next": "16.6.0-canary.24",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "playwright-core": "1.66.0",
-    "prettier": "3.7.4"
-  },
-  "exports": {
-    ".": {
-      "types": "./src/index.d.ts",
-      "default": "./src/index.cjs"
-    },
-    "./client": "./src/client.mjs",
-    "./transport": {
-      "browser": "./src/client.mjs",
-      "default": "./src/node.cjs"
-    },
-    "./node": "./src/node.cjs"
-  },
-  "bin": {
-    "install-mf-server": "./src/install.cjs"
+    "oxlint": "1.98.0",
+    "prettier": "3.7.4",
+    "turbo": "2.11.17"
   }
 }

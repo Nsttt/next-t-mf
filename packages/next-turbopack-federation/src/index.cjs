@@ -7,6 +7,11 @@ const {
 const { emitContainer } = require("./emit.cjs");
 const { hostSources, producerSources } = require("./sources.cjs");
 
+/**
+ * @param {unknown} condition
+ * @param {string} message
+ * @returns {asserts condition}
+ */
 function check(condition, message) {
   if (!condition) throw new Error("[next-turbopack-federation] " + message);
 }
@@ -144,6 +149,10 @@ function validate(options, config) {
   return producer;
 }
 
+/**
+ * @param {import("./index.js").FederationOptions} options
+ * @param {import("next").NextConfig} nextConfig
+ */
 function withFederation(options, nextConfig = {}) {
   const { name, remotes = {}, exposes = {}, dir = process.cwd() } = options;
   const producer = validate(options, nextConfig);

@@ -1,0 +1,61 @@
+{
+  "name": "next-turbopack-federation",
+  "version": "0.1.0-alpha.1",
+  "description": "Experimental Module Federation for Next.js App Router with Turbopack",
+  "main": "./dist/index.cjs",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "bin"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:e2e": "node test/e2e.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "oxlint src bin scripts test",
+    "prepack": "pnpm run build",
+    "pack:plugin": "pnpm pack --pack-destination ../../artifacts"
+  },
+  "dependencies": {
+    "@module-federation/runtime": "2.9.7"
+  },
+  "peerDependencies": {
+    "next": "16.6.0-canary.24",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "next": "16.6.0-canary.24",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "playwright-core": "1.66.0",
+    "typescript": "7.1.2",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.cjs"
+    },
+    "./client": "./dist/client.mjs",
+    "./transport": {
+      "browser": "./dist/client.mjs",
+      "default": "./dist/node.cjs"
+    },
+    "./node": "./dist/node.cjs"
+  },
+  "bin": {
+    "install-mf-server": "./bin/install-mf-server.cjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Nsttt/next-t-mf.git",
+    "directory": "packages/next-turbopack-federation"
+  }
+}

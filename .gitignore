@@ -4,3 +4,7 @@ node_modules/
 *.tgz
 .DS_Store
 .mf-server/
+.turbo/
+dist/
+*.tsbuildinfo
+artifacts/
